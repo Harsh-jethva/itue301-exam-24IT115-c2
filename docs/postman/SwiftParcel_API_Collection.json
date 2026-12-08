@@ -1,0 +1,525 @@
+{
+  "info": {
+    "name": "SwiftParcel API Testing",
+    "_postman_id": "a1b2c3d4-e5f6-4789-abcd-1234567890ab",
+    "description": "Complete Postman collection for SwiftParcel Courier Booking & Tracking System (CHARUSAT ITUE301 Set A).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "customerToken", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "operationalHubId", "value": "" },
+    { "key": "nonOperationalHubId", "value": "" },
+    { "key": "parcelId", "value": "" },
+    { "key": "trackingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "item": [
+        {
+          "name": "GET Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Verify Express server and MongoDB Atlas connection health."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Health status is ok', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.status).to.eql('ok');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication",
+      "item": [
+        {
+          "name": "POST Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Customer\",\n  \"email\": \"{{testCustomerEmail}}\",\n  \"password\": \"{{testCustomerPassword}}\",\n  \"phone\": \"9876543210\",\n  \"role\": \"admin\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Registers a new customer. Any client-supplied role is ignored and forced to customer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 or 409 if already registered', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.role).to.eql('customer');",
+                  "  pm.expect(json.data).to.not.have.property('password');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Login Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testCustomerEmail}}\",\n  \"password\": \"{{testCustomerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Logs in as a customer and saves customerToken."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('JWT token returned', function () { pm.expect(json.token).to.be.a('string'); });",
+                  "pm.environment.set('customerToken', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Login Agent",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testAgentEmail}}\",\n  \"password\": \"{{testAgentPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Logs in as a delivery agent and saves agentToken."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.customer.role).to.eql('agent');",
+                  "pm.environment.set('agentToken', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Login Invalid Credentials",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testCustomerEmail}}\",\n  \"password\": \"wrong_password\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Verifies 401 response for invalid credentials."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('success is false', function () { pm.expect(pm.response.json().success).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Hubs",
+      "item": [
+        {
+          "name": "GET List All Hubs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hubs",
+            "description": "Lists all hubs and stores operationalHubId and nonOperationalHubId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('X-Cache header is present', function () {",
+                  "  pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT']);",
+                  "});",
+                  "const hubs = pm.response.json().data;",
+                  "pm.test('At least 3 hubs returned', function () { pm.expect(hubs.length).to.be.at.least(3); });",
+                  "const op = hubs.find(h => h.isOperational);",
+                  "const nonOp = hubs.find(h => !h.isOperational);",
+                  "if (op) pm.environment.set('operationalHubId', op._id);",
+                  "if (nonOp) pm.environment.set('nonOperationalHubId', nonOp._id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Parcel Booking",
+      "item": [
+        {
+          "name": "POST Book Express Parcel (2 kg)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{operationalHubId}}\",\n  \"destinationCity\": \"Mumbai\",\n  \"weightKg\": 2,\n  \"serviceType\": \"express\",\n  \"charge\": 1\n}"
+            },
+            "url": "{{baseUrl}}/parcels",
+            "description": "Books a 2 kg express parcel. Server computes charge = 135 and emits parcel-booked event."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const parcel = pm.response.json().data;",
+                  "pm.test('Charge computed as 135 on server', function () { pm.expect(parcel.charge).to.eql(135); });",
+                  "pm.test('Status is booked', function () { pm.expect(parcel.status).to.eql('booked'); });",
+                  "pm.environment.set('parcelId', parcel._id);",
+                  "pm.environment.set('trackingId', parcel.trackingId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Parcel Listing",
+      "item": [
+        {
+          "name": "GET My Parcels",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/parcels/my",
+            "description": "Lists the authenticated customer's parcels sorted newest first with populated originHubId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Data is an array', function () { pm.expect(pm.response.json().data).to.be.an('array'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Parcel Filtering",
+      "item": [
+        {
+          "name": "GET My Parcels (Client-side Filter Verification)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/parcels/my",
+            "description": "Fetches all customer parcels; verifies status field is present for client-side filtering."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "if (data.length > 0) {",
+                  "  pm.expect(data[0]).to.have.property('status');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Parcel Cancellation",
+      "item": [
+        {
+          "name": "PATCH Cancel Own Parcel",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/parcels/{{parcelId}}/cancel",
+            "description": "Cancels a booked parcel owned by the authenticated customer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status updated to cancelled', function () {",
+                  "  pm.expect(pm.response.json().data.status).to.eql('cancelled');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Authorization and Validation",
+      "item": [
+        {
+          "name": "GET My Parcels Without Token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/parcels/my",
+            "description": "Verifies authGuard rejects unauthenticated requests with 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status code is 401', function () { pm.response.to.have.status(401); });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH Hub as Customer (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/hubs/{{operationalHubId}}",
+            "description": "Verifies authorize('agent') rejects customer role with 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status code is 403', function () { pm.response.to.have.status(403); });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Parcel Invalid Body (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{operationalHubId}}\",\n  \"destinationCity\": \"\",\n  \"weightKg\": \"invalid\"\n}"
+            },
+            "url": "{{baseUrl}}/parcels",
+            "description": "Verifies validateParcel middleware returns 400 before DB calls."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status code is 400', function () { pm.response.to.have.status(400); });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH Parcel Status as Agent (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in-transit\"\n}"
+            },
+            "url": "{{baseUrl}}/parcels/{{parcelId}}/status",
+            "description": "Agent advances a booked parcel to in-transit."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 400 if already cancelled', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 400]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Cache Testing",
+      "item": [
+        {
+          "name": "PATCH Toggle Hub (Invalidate Cache)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/hubs/{{operationalHubId}}",
+            "description": "Agent toggles hub isOperational and deletes hubs:all cache key."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Hubs (Expect X-Cache: MISS)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hubs",
+            "description": "First GET after invalidation must return X-Cache: MISS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('X-Cache is MISS', function () { pm.expect(pm.response.headers.get('X-Cache')).to.eql('MISS'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Hubs (Expect X-Cache: HIT)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hubs",
+            "description": "Subsequent GET within 60s TTL must return X-Cache: HIT."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('X-Cache is HIT', function () { pm.expect(pm.response.headers.get('X-Cache')).to.eql('HIT'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Error Handling",
+      "item": [
+        {
+          "name": "PATCH Hub Invalid ObjectId (CastError 400)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/hubs/invalid-object-id",
+            "description": "Verifies Mongoose CastError is mapped to 400 JSON without stack trace."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('No stack trace exposed', function () { pm.expect(pm.response.json()).to.not.have.property('stack'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Unknown Route (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/nonexistent-endpoint",
+            "description": "Verifies 404 handler returns structured JSON."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('success is false', function () { pm.expect(pm.response.json().success).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "id": "swiftparcel-local-env",
+  "name": "SwiftParcel Environment Template",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "customerToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "agentToken",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "operationalHubId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "nonOperationalHubId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "parcelId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "trackingId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testCustomerEmail",
+      "value": "customer@example.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testCustomerPassword",
+      "value": "REPLACE_WITH_TEST_PASSWORD",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "testAgentEmail",
+      "value": "agent@example.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "testAgentPassword",
+      "value": "REPLACE_WITH_AGENT_PASSWORD",
+      "type": "secret",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
