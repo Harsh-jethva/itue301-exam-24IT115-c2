@@ -1,5 +1,6 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
+const connectDB = require('../config/db');
 const Hub = require('../models/Hub');
 
 const SAMPLE_HUBS = [
@@ -31,7 +32,7 @@ const SAMPLE_HUBS = [
 
 async function seedHubs() {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await connectDB();
     console.log('Connected to MongoDB for seeding hubs...');
 
     await Hub.deleteMany({});

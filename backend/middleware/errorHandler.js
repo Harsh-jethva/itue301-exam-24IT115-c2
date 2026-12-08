@@ -38,6 +38,9 @@ function errorHandler(err, req, res, next) {
   }
 
   const statusCode = err.statusCode || 500;
+  if (statusCode === 500) {
+    console.error('[ERROR 500]', err.message);
+  }
   const message = statusCode === 500 ? 'Internal server error' : err.message;
 
   return res.status(statusCode).json({
